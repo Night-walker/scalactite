@@ -44,14 +44,21 @@ class RouteMapper(server: Server, pathPrefix: String = "")(implicit ec: Executio
     this
   }
 
-  def withExecutionContext(ec: ExecutionContext) = new RouteMapper(server, pathPrefix)(ec)
-
   def withDecorator(decorator: RequestDecorator): RouteMapper = {
     val delegate = this
 
     new RouteMapper(server, pathPrefix) {
       override def map[REQ](handler: REQ => Future[Result])(implicit schema: RequestSchema[REQ]): RouteMapper =
         delegate.map(decorator.apply(handler))
+    }
+  }
+
+  def withExecutionContext(ec: ExecutionContext): RouteMapper = {
+    val delegate = this
+
+    new RouteMapper(server, pathPrefix)(ec) {
+      override def map[REQ](handler: REQ => Future[Result])(implicit schema: RequestSchema[REQ]): RouteMapper =
+        delegate.map(handler)
     }
   }
 

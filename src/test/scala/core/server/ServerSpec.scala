@@ -27,7 +27,7 @@ class ServerSpec extends Specification with BeforeEach with AfterAll {
     val mapper = srv.mapper()(srv.executionContext)
 
     new ItemController(mapper)
-    mapper.withHealthcheck("/health", () => Future.successful(true))
+    mapper.healthCheck("/health", () => Future.successful(true))
     Await.result(srv.start(), 3.seconds)
     srv
   }

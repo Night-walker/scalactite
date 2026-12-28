@@ -14,7 +14,7 @@ class RouteMapper(server: Server, pathPrefix: String = "", decorator: RequestDec
   protected val router: Router = server.router(pathPrefix)
 
   def map[REQ](handler: REQ => Future[Result])(implicit schema: RequestSchema[REQ]): RouteMapper = {
-    val decorated = decorator.apply(pathPrefix, handler)
+    val decorated = decorator.apply(RouteContext(pathPrefix, ec), handler)
 
     routeFor(schema).handler { ctx =>
       schema.codec.decode(ctx) match {

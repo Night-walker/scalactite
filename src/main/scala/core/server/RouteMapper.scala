@@ -9,14 +9,17 @@ import io.vertx.ext.web.{Route, Router}
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.{Success, Try}
 
-class RouteMapper(server: Server, pathPrefix: String = "")(implicit ec: ExecutionContext) {
+class RouteMapper(server: Server, pathPrefix: String = "", decorator: RequestDecorator = RequestDecorator.Identity)
+                 (implicit ec: ExecutionContext) {
   protected val router: Router = server.router(pathPrefix)
 
   def map[REQ](handler: REQ => Future[Result])(implicit schema: RequestSchema[REQ]): RouteMapper = {
+    val decorated = decorator.apply(pathPrefix, handler)
+
     routeFor(schema).handler { ctx =>
       schema.codec.decode(ctx) match {
         case Right(req) =>
-          val result = Future.fromTry(Try(handler(req))).flatten
+          val result = Future.fromTry(Try(decorated(req))).flatten
 
           result.map(_.materialize(ctx.response())) recover {
             case error: RequestError => error.materialize(ctx.response())
@@ -44,23 +47,11 @@ class RouteMapper(server: Server, pathPrefix: String = "")(implicit ec: Executio
     this
   }
 
-  def withDecorator(decorator: RequestDecorator): RouteMapper = {
-    val delegate = this
+  def attach(composed: RequestDecorator): RouteMapper =
+    new RouteMapper(server, pathPrefix, decorator.compose(composed))(ec)
 
-    new RouteMapper(server, pathPrefix) {
-      override def map[REQ](handler: REQ => Future[Result])(implicit schema: RequestSchema[REQ]): RouteMapper =
-        delegate.map(decorator.apply(handler))
-    }
-  }
-
-  def withExecutionContext(ec: ExecutionContext): RouteMapper = {
-    val delegate = this
-
-    new RouteMapper(server, pathPrefix)(ec) {
-      override def map[REQ](handler: REQ => Future[Result])(implicit schema: RequestSchema[REQ]): RouteMapper =
-        delegate.map(handler)
-    }
-  }
+  def withExecutionContext(ctx: ExecutionContext): RouteMapper =
+    new RouteMapper(server, pathPrefix, decorator)(ctx)
 
   protected def routeFor[REQ](schema: RequestSchema[REQ]): Route =
     router.route(HttpMethod.valueOf(schema.method), schema.path)

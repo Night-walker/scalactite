@@ -52,6 +52,14 @@ case class PlainTextResult private[scalactite](override val status: Int, body: S
   }
 }
 
+case class JsonResult private[scalactite](override val status: Int, body: String)
+  extends BaseResult(status, mutable.Map("Content-Type" -> Seq("application/json"))) {
+
+  override private[scalactite] def materialize(response: HttpServerResponse): Unit = {
+    baseResponse(response).end(body)
+  }
+}
+
 case class BytesResult private[scalactite](override val status: Int, body: Array[Byte])
   extends BaseResult(status) {
 

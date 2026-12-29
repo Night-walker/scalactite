@@ -7,7 +7,7 @@ Conceptual example:
 ```scala
 // endpoint definition via case classes and cake pattern
 case class GetItem(@path id: String)
-  extends Get["/item/:id"] with JsonBodyResponse[Item] with NotFoundResponse
+  extends Get["/item/:id"] with JsonResponse[Item] with NotFoundResponse
 
 case class CreateItem(@jsonBody item: Item)
   extends Post["/item"] with OkResponse with ConflictResponse
@@ -22,7 +22,7 @@ class ItemController(mapper: RouteMapper, service ItemService) {
   // request resolution tide to its formal definition
   def getItem(request: GetItem): Result = {
     service.findItem(request.id) match {
-      case Some(item) => request.respondWith(item)
+      case Some(item) => request.respond(item)
       case None => request.respondNotFound(s"No item with id ${request.id} found")
     }
   }
